@@ -733,7 +733,13 @@ function prepareOpenai(
         }
         log("info", diagTagSummary(turn.messages, sessionId, "text-only"));
         log("info", diagNudge(turn, sessionId, tokenCount, config.modelContextLimit));
-        processedMessages = stripKernelSummaries(turn.messages);
+        // Unlike Anthropic (where the client's own history keeps the compress
+        // tool-call and its summary), OpenAI chat clients never see the
+        // compress tool-call — bili converts it into a text note in the stream.
+        // The kernel's acp_summary_* block is therefore the ONLY carrier of the
+        // compressed summary on this protocol; stripping it (as the Anthropic
+        // branch does) would silently drop all compressed history.
+        processedMessages = turn.messages;
         reapOrphanBlocks(session, msgs, deactivateBlock);
         rebuiltMessages = coreToOpenai(processedMessages as BiliMessage[]);
 
@@ -1151,7 +1157,12 @@ async function forward(
     if (opts.debug) {
         const hdrLog: Record<string, string> = {};
         for (const [hk, hv] of Object.entries(headers)) {
-            if (typeof hv === "string") hdrLog[hk] = hv.length > 200 ? hv.slice(0, 200) + "..." : hv;
+            if (typeof hv !== "string") continue;
+            if (/key|auth|token|cookie/i.test(hk)) {
+                hdrLog[hk] = `${hv.slice(0, 8)}...${hv.slice(-4)} (${hv.length} chars)`;
+                continue;
+            }
+            hdrLog[hk] = hv.length > 200 ? hv.slice(0, 200) + "..." : hv;
         }
         log("info", `[${prepared?.session.id ?? "unknown"}] → upstream headers: ${JSON.stringify(hdrLog)}`);
     }
