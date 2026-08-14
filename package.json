@@ -32,11 +32,11 @@
   "author": "ranxianglei",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/miaomiaozii/billion-context.git"
+    "url": "git+https://github.com/miaomiaozii/billion-context-dsh.git"
   },
-  "homepage": "https://github.com/miaomiaozii/billion-context#readme",
+  "homepage": "https://github.com/miaomiaozii/billion-context-dsh#readme",
   "bugs": {
-    "url": "https://github.com/miaomiaozii/billion-context/issues"
+    "url": "https://github.com/miaomiaozii/billion-context-dsh/issues"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
