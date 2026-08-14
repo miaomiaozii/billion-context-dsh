@@ -9,7 +9,7 @@ Universal context-compression proxy for AI coding agents.
 > with **DSH (DeepSeek Harness) client support**, a Chinese UI option
 > (`ACP_LANG=zh`), and transport-error handling tuned for DSH's retry
 > behavior. Everything else tracks upstream 0.1.41. Grab the DSH-enabled
-> build from [Releases](https://github.com/miaomiaozii/billion-context/releases).
+> build from [Releases](https://github.com/miaomiaozii/billion-context-dsh/releases).
 
 `billion-context` sits between **any** agent and its model API, rewriting Anthropic/OpenAI streams with [acp-kernel](https://github.com/ranxianglei/acp-kernel) compression. Any agent that can set a base URL works out of the box — **zero per-agent adapter code**.
 
@@ -46,7 +46,7 @@ This fork ships as **GitHub Releases** (prebuilt), not on npm — the npm packag
 
 **Option 1 — GitHub Release (recommended).** Download
 `billion-context-<version>.tgz` from
-[Releases](https://github.com/miaomiaozii/billion-context/releases), then:
+[Releases](https://github.com/miaomiaozii/billion-context-dsh/releases), then:
 
 ```bash
 npm install -g ./billion-context-<version>.tgz
@@ -55,7 +55,7 @@ npm install -g ./billion-context-<version>.tgz
 **Option 2 — build from source.**
 
 ```bash
-git clone https://github.com/miaomiaozii/billion-context.git
+git clone https://github.com/miaomiaozii/billion-context-dsh.git
 cd billion-context
 git checkout 0.1.41-dsh.1        # or the latest dsh release tag
 npm install
@@ -401,7 +401,7 @@ Disable permanently via config (`"autoUpdate": false`) or env
 > **This fork:** self-update checks the **upstream npm package**, so it is
 > **off by default** here. Leave it off — enabling it would "upgrade" you to
 > the upstream build and silently drop DSH support. Update via
-> [Releases](https://github.com/miaomiaozii/billion-context/releases) instead.
+> [Releases](https://github.com/miaomiaozii/billion-context-dsh/releases) instead.
 
 ## Configuration
 

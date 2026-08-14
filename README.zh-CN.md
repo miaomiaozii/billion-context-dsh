@@ -9,7 +9,7 @@ AI 编程助手的通用上下文压缩代理。
 > 的 fork,新增 **DSH(DeepSeek Harness)客户端支持**、中文界面选项
 > (`ACP_LANG=zh`),以及针对 DSH 重试行为的传输错误处理。其余功能与上游
 > 0.1.41 一致。DSH 适配版请从
-> [Releases](https://github.com/miaomiaozii/billion-context/releases) 获取。
+> [Releases](https://github.com/miaomiaozii/billion-context-dsh/releases) 获取。
 
 `billion-context` 架在**任意**编程助手与其模型 API 之间,用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 压缩重写 Anthropic/OpenAI 流。任何能设置 base URL 的助手开箱即用 —— **无需为每个助手写适配代码**。
 
@@ -45,7 +45,7 @@ AI 编程助手的通用上下文压缩代理。
 `billion-context` 是上游版本,没有 DSH 支持。
 
 **方式一 —— GitHub Release(推荐)。** 从
-[Releases](https://github.com/miaomiaozii/billion-context/releases) 下载
+[Releases](https://github.com/miaomiaozii/billion-context-dsh/releases) 下载
 `billion-context-<version>.tgz`,然后:
 
 ```bash
@@ -55,7 +55,7 @@ npm install -g ./billion-context-<version>.tgz
 **方式二 —— 源码构建。**
 
 ```bash
-git clone https://github.com/miaomiaozii/billion-context.git
+git clone https://github.com/miaomiaozii/billion-context-dsh.git
 cd billion-context
 git checkout 0.1.41-dsh.1        # 或最新的 dsh release tag
 npm install
@@ -279,7 +279,7 @@ bili --no-auto-update        # 本次启动禁用自动更新
 
 > **本 fork:** 自动更新检查的是**上游 npm 包**,所以这里**默认关闭**。请保持
 > 关闭 —— 打开它会把代理「升级」成上游版本,悄悄丢掉 DSH 支持。请改从
-> [Releases](https://github.com/miaomiaozii/billion-context/releases) 更新。
+> [Releases](https://github.com/miaomiaozii/billion-context-dsh/releases) 更新。
 
 ## 配置
 
