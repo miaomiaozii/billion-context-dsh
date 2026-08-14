@@ -48,7 +48,7 @@ import { compressLoopResponsesJson } from "./compress-loop-responses.js";
 import { runCompressLoop, pickAdapter } from "./loop/index.js";
 import { rewriteOpenaiJsonResponse } from "./stream-openai.js";
 import { rewriteResponsesSseStream, rewriteResponsesJsonResponse } from "./stream-responses.js";
-import { emitStreamError } from "./stream-error.js";
+import { abortMidStream } from "./stream-error.js";
 import { deriveSessionId as deriveProxySessionId, affinityToken, clientConversationHeader, type ConversationIdentity } from "./session-id.js";
 import { setupMitm, readMitmUpstream } from "./mitm.js";
 import type { BiliMessage } from "./bili-message.js";
@@ -156,8 +156,13 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                 const status = msg.includes("exceeds") ? 413 : 502;
                 res.writeHead(status, { "content-type": "application/json" });
                 res.end(JSON.stringify({ error: "acp-proxy failure", detail: msg }));
-            } else {
-                res.end();
+            } else if (!res.writableEnded && !res.destroyed) {
+                // Headers already reached the client (e.g. the passthrough
+                // pipe aborted mid-body). Ending "cleanly" truncates the SSE
+                // without [DONE], which agents may swallow as a partial
+                // success; destroy the socket so the client sees a transport
+                // failure and its retry policy can recover.
+                res.destroy();
             }
         }
     });
@@ -1300,10 +1305,12 @@ async function forward(
             streamToRead = a;
             dumpRaw = dumpStreamToFile(b, opts.dumpSse, `${Date.now()}-${prepared.session.id}-raw.sse`);
         }
-        // P1.1: wrap the rewriter loops in try/catch. If a rewriter throws
-        // (decompress/search edge case, JSON.parse failure, fetch abort),
-        // emitStreamError sends a protocol-appropriate error + finish so the
-        // client ends cleanly instead of seeing a bare truncated stream.
+        // P1.1: wrap the rewriter loops in try/catch. If the upstream stream
+        // aborts mid-response or a rewriter throws (decompress/search edge
+        // case, JSON.parse failure), abortMidStream destroys the downstream
+        // socket so the client sees a transport failure and its retry policy
+        // recovers — faking a clean finish here would make agents treat the
+        // truncated reply as the model's real answer and stop mid-task.
         try {
             const parsedReq = JSON.parse(typeof body === "string" ? body : body.toString("utf8"));
             const reqHeaders = buildForwardHeaders(headers);
@@ -1341,7 +1348,7 @@ async function forward(
             }
             res.end();
         } catch (e) {
-            emitStreamError(res, prepared.protocol, (e as Error)?.message ?? String(e), (m) => log("error", `[${prepared.session.id}] ${m}`));
+            abortMidStream(res, (e as Error)?.message ?? String(e), (m) => log("error", `[${prepared.session.id}] ${m}`));
         } finally {
             clearUpstreamTimer();
             if (dumpRaw) await dumpRaw;

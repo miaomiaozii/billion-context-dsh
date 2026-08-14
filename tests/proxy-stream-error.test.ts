@@ -1,67 +1,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { emitStreamError } from "../src/stream-error.ts";
+import { abortMidStream } from "../src/stream-error.ts";
 
-/** Collect all bytes written to a ServerResponse into a string. */
-function makeCollector(): { res: http.ServerResponse; chunks: Buffer[]; done: Promise<string> } {
-    const chunks: Buffer[] = [];
-    // Minimal stub mimicking the methods emitStreamError uses.
+/** Minimal response stub that records writes/destroys; abortMidStream only reads writableEnded/destroyed and calls destroy(). */
+function makeStub(opts: { ended?: boolean; destroyed?: boolean } = {}) {
+    const state = { written: [] as Buffer[], destroyCalls: 0 };
     const res = {
+        writableEnded: opts.ended ?? false,
+        destroyed: opts.destroyed ?? false,
         write(chunk: string | Buffer) {
-            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+            state.written.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
             return true;
         },
         end() {
             return this;
         },
+        destroy() {
+            state.destroyCalls += 1;
+        },
     } as unknown as http.ServerResponse;
-    return { res, chunks, done: Promise.resolve("") };
+    return { res, state };
 }
 
-test("emitStreamError: openai emits error delta + finish + [DONE]", async () => {
-    const { res, chunks } = makeCollector();
-    emitStreamError(res, "openai", "test failure");
-    const out = Buffer.concat(chunks).toString("utf8");
-    assert.match(out, /test failure/);
-    assert.match(out, /finish_reason.*stop/);
-    assert.match(out, /\[DONE\]/);
+test("abortMidStream: destroys the socket and writes no fake success events", () => {
+    const { res, state } = makeStub();
+    abortMidStream(res, "fetch failed");
+    assert.equal(state.destroyCalls, 1);
+    assert.equal(state.written.length, 0);
 });
 
-test("emitStreamError: anthropic emits content_block_delta + message_stop", async () => {
-    const { res, chunks } = makeCollector();
-    emitStreamError(res, "anthropic", "boom");
-    const out = Buffer.concat(chunks).toString("utf8");
-    assert.match(out, /content_block_delta/);
-    assert.match(out, /boom/);
-    assert.match(out, /message_stop/);
+test("abortMidStream: leaves an already-ended response alone", () => {
+    const { res, state } = makeStub({ ended: true });
+    abortMidStream(res, "late error");
+    assert.equal(state.destroyCalls, 0);
 });
 
-test("emitStreamError: responses emits output_text.delta + response.completed", async () => {
-    const { res, chunks } = makeCollector();
-    emitStreamError(res, "responses", "kaboom");
-    const out = Buffer.concat(chunks).toString("utf8");
-    assert.match(out, /response\.output_text\.delta/);
-    assert.match(out, /kaboom/);
-    assert.match(out, /response\.completed/);
+test("abortMidStream: leaves an already-destroyed response alone", () => {
+    const { res, state } = makeStub({ destroyed: true });
+    abortMidStream(res, "late error");
+    assert.equal(state.destroyCalls, 0);
 });
 
-test("emitStreamError: never throws even if write throws (client gone)", () => {
+test("abortMidStream: never throws even if destroy throws (client gone)", () => {
     const res = {
-        write() {
-            throw new Error("write EPIPE");
-        },
-        end() {
-            throw new Error("end EPIPE");
+        writableEnded: false,
+        destroyed: false,
+        destroy() {
+            throw new Error("destroy EPIPE");
         },
     } as unknown as http.ServerResponse;
-    assert.doesNotThrow(() => emitStreamError(res, "openai", "x"));
+    assert.doesNotThrow(() => abortMidStream(res, "x"));
 });
 
-test("emitStreamError: calls the optional log callback", () => {
-    const { res } = makeCollector();
+test("abortMidStream: calls the optional log callback", () => {
+    const { res } = makeStub();
     let logged = "";
-    emitStreamError(res, "openai", "logged-msg", (m) => (logged = m));
+    abortMidStream(res, "logged-msg", (m) => (logged = m));
     assert.match(logged, /stream aborted/);
     assert.match(logged, /logged-msg/);
 });
