@@ -2,6 +2,7 @@ import { buildStatusReport, collectBlockContent, estimateTokensFast, type Compre
 import { type Session, cacheBlockContent } from "./session.js";
 import { COMPRESS_TOOL_NAME, parseCompressInput, PROXY_TOOL_NAMES } from "./compress-tool.js";
 import { resolveDecompress } from "./decompress-shared.js";
+import { acpLang, acpMsg, localizeAcp } from "./acp-i18n.js";
 import { normalizeSseLineEndings } from "./sse-util.js";
 
 export type RewriteCtx = {
@@ -196,27 +197,28 @@ function executeAnthropicProxyTool(toolName: string, args: Record<string, unknow
     }
     if (toolName === "search_context") {
         const query = typeof args.query === "string" ? args.query : "";
-        if (query.length === 0) return "[search_context FAILED: query is required]";
+        if (query.length === 0) return acpMsg[acpLang()].searchFailQuery();
         const limit = typeof args.limit === "number" && args.limit > 0 ? Math.floor(args.limit) : 5;
         const blocks = ctx.core.search(query, ctx.session.state).slice(0, limit);
-        if (blocks.length === 0) return `[No blocks matched "${query}"]`;
+        if (blocks.length === 0) return acpMsg[acpLang()].searchNoMatch(query);
         const lines = blocks.map((b) => {
             const topic = b.topic ?? "(no topic)";
             const preview = b.summary.length > 200 ? b.summary.slice(0, 200) + "..." : b.summary;
             return `${b.blockId} (T${b.tier}) "${topic}"\n  ${preview}`;
         });
-        return `Found ${blocks.length} block(s) for "${query}":\n\n${lines.join("\n\n")}`;
+        return acpMsg[acpLang()].searchResult(blocks.length, query, lines.join("\n\n"));
     }
     if (toolName === "acp_status") {
-        return buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast);
+        return localizeAcp(buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast));
     }
-    return `[Unknown proxy tool: ${toolName}]`;
+    return acpMsg[acpLang()].unknownTool(toolName);
 }
 
 export function applyRanges(ranges: ReturnType<typeof parseCompressInput>, ctx: RewriteCtx): string {
+    const msg = acpMsg[acpLang()];
     if (ranges.length === 0) {
         ctx.log("[acp-proxy: compress call had no valid ranges; nothing compressed.]");
-        return "[Compression FAILED: no valid ranges parsed from the tool call. Check your startId/endId parameters.]";
+        return msg.noValidRanges();
     }
     ctx.log(`[acp-proxy: compress requested ${ranges.length} range(s): ${ranges.map((r) => `${r.startRef}–${r.endRef}`).join(", ")}]`);
     ctx.log(`[acp-proxy: ctx has ${ctx.messages.length} message(s), state has ${ctx.session.state.messageRefs?.byRef?.size ?? "?"} ref(s) mapped]`);
@@ -254,18 +256,18 @@ export function applyRanges(ranges: ReturnType<typeof parseCompressInput>, ctx: 
         const detail = ranges.map((rg) => `${rg.startRef}–${rg.endRef}`).join(", ");
 
         if (r.blocksCreated === 0) {
-            const errs = r.errors.join("; ") || "no blocks created";
-            ctx.log(`[acp-proxy: compress FAILED ${detail} → 0 blocks. ${errs}]`);
-            return `[Compression FAILED: ${errs}]`;
+            const errs = r.errors.map((e) => localizeAcp(e)).join("; ") || msg.noBlocksCreated();
+            ctx.log(`[acp-proxy: compress FAILED ${detail} → 0 blocks. ${r.errors.join("; ") || "no blocks created"}]`);
+            return msg.compressFailed(errs);
         }
 
-        const warn = r.warnings.length > 0 ? ` ${r.warnings.join("; ")}` : "";
-        const msg = `[Compressed ${detail} → ${r.blocksCreated} block(s), ~${r.tokensCompressed} tokens saved.${warn}]`;
-        ctx.log(`[acp-proxy: ${msg}]`);
-        return msg;
+        const warn = r.warnings.length > 0 ? ` ${r.warnings.map((w) => localizeAcp(w)).join("; ")}` : "";
+        const summary = msg.compressed(detail, r.blocksCreated, r.tokensCompressed, warn);
+        ctx.log(`[acp-proxy: ${r.warnings.length > 0 ? `${summary} | warnings: ${r.warnings.join("; ")}` : summary}]`);
+        return summary;
     } catch (err) {
         ctx.log(`[acp-proxy: compress failed: ${String(err)}]`);
-        return `[Compression FAILED: ${String(err)}]`;
+        return msg.compressFailed(localizeAcp(String(err)));
     }
 }
 

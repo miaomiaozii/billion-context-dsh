@@ -17,6 +17,7 @@ import {
 import { applyRanges } from "../stream.js";
 import { resolveDecompress } from "../decompress-shared.js";
 import { buildVisibilityMarker } from "../compress-loop.js";
+import { acpLang, acpMsg, localizeAcp } from "../acp-i18n.js";
 import { fetchWithTimeout } from "../fetch-util.js";
 import { proxyDispatcher } from "../upstream-proxy.js";
 import { log as loggerLog } from "../logger.js";
@@ -94,21 +95,21 @@ export function executeProxyTool(
     }
     if (toolName === "search_context") {
         const query = typeof args.query === "string" ? args.query : "";
-        if (query.length === 0) return "[search_context FAILED: query is required]";
+        if (query.length === 0) return acpMsg[acpLang()].searchFailQuery();
         const limit = typeof args.limit === "number" && args.limit > 0 ? Math.floor(args.limit) : 5;
         const blocks = ctx.core.search(query, ctx.session.state).slice(0, limit);
-        if (blocks.length === 0) return `[No blocks matched "${query}"]`;
+        if (blocks.length === 0) return acpMsg[acpLang()].searchNoMatch(query);
         const lines = blocks.map((b) => {
             const topic = b.topic ?? "(no topic)";
             const preview = b.summary.length > 200 ? b.summary.slice(0, 200) + "..." : b.summary;
             return `${b.blockId} (T${b.tier}) "${topic}"\n  ${preview}`;
         });
-        return `Found ${blocks.length} block(s) for "${query}":\n\n${lines.join("\n\n")}`;
+        return acpMsg[acpLang()].searchResult(blocks.length, query, lines.join("\n\n"));
     }
     if (toolName === "acp_status") {
         return handleAcpStatus(args, ctx);
     }
-    return `[Unknown proxy tool: ${toolName}]`;
+    return acpMsg[acpLang()].unknownTool(toolName);
 }
 
 // Aligns with billion-context-pi's handleStatus: appends compressible ranges
@@ -120,7 +121,7 @@ function handleAcpStatus(args: Record<string, unknown>, ctx: LoopCtx): string {
     const tool = typeof args.tool === "string" ? args.tool : undefined;
     const sort = typeof args.sort === "string" ? (args.sort as "size" | "time" | "tool" | "age") : undefined;
     const limit = typeof args.limit === "number" ? args.limit : undefined;
-    const base = buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast, { scope, view, tool, sort, limit });
+    const base = localizeAcp(buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast, { scope, view, tool, sort, limit }));
     if (scope) return base;
     const nudge = ctx.nudge;
     const ranges = nudge?.compressibleRanges ?? [];
@@ -128,11 +129,11 @@ function handleAcpStatus(args: Record<string, unknown>, ctx: LoopCtx): string {
     const extra: string[] = [];
     if (nudge) {
         extra.push("");
-        extra.push(nudge.shouldInject ? `Nudge: ACTIVE — ${nudge.reason}` : `Nudge: idle — ${nudge.reason}`);
+        extra.push(localizeAcp(nudge.shouldInject ? `Nudge: ACTIVE — ${nudge.reason}` : `Nudge: idle — ${nudge.reason}`));
     }
     if (ranges.length > 0 || protectedRanges.length > 0) {
         extra.push("");
-        extra.push(formatRanges(ranges, protectedRanges));
+        extra.push(localizeAcp(formatRanges(ranges, protectedRanges)));
     }
     return extra.length > 0 ? `${base}\n${extra.join("\n")}` : base;
 }

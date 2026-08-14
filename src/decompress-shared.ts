@@ -9,6 +9,7 @@ import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Session } from "./session.js";
+import { localizeAcp } from "./acp-i18n.js";
 
 /** Bounded retention for large-decompress temp files. Each decompress with
  *  body > 10000 writes one file under tmpdir(); the reaper unlinks oldest past
@@ -68,11 +69,11 @@ export function resolveDecompress(
 ): string {
     const rawBlockId = args.blockId;
     if (typeof rawBlockId !== "string" || rawBlockId.length === 0) {
-        return "[decompress FAILED: blockId is required]";
+        return localizeAcp("[decompress FAILED: blockId is required]");
     }
     const blockId = rawBlockId.trim();
     const block = ctx.core.decompress(blockId, ctx.session.state);
-    if (!block) return `[Block ${blockId} not found]`;
+    if (!block) return localizeAcp(`[Block ${blockId} not found]`);
 
     const full = args.full === true;
     const cached = ctx.session.blockContents.get(blockId);
@@ -108,10 +109,10 @@ export function resolveDecompress(
             writeFileSync(outPath, body, "utf8");
             trackedTempFiles.push({ path: outPath, mtimeMs: Date.now() });
             reapTempFiles();
-            return `${header}\nContent (${body.length} chars) written to: ${outPath}\nUse the read tool to access it.`;
+            return localizeAcp(`${header}\nContent (${body.length} chars) written to: ${outPath}\nUse the read tool to access it.`);
         } catch (e) {
-            return `${header}\n[Failed to write to ${outPath}: ${String(e)}]\n${body.slice(0, 4000)}...`;
+            return localizeAcp(`${header}\n[Failed to write to ${outPath}: ${String(e)}]\n${body.slice(0, 4000)}...`);
         }
     }
-    return `${header}\n${body}`;
+    return `${localizeAcp(header)}\n${body}`;
 }

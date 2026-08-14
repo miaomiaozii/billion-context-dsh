@@ -11,6 +11,7 @@ import { log as loggerLog } from "./logger.js";
 import { applyRanges } from "./stream.js";
 import { resolveDecompress } from "./decompress-shared.js";
 import { buildVisibilityMarker } from "./compress-loop.js";
+import { acpLang, acpMsg, localizeAcp } from "./acp-i18n.js";
 import { MAX_LOOP_ROUNDS } from "./loop/index.js";
 import { fetchWithTimeout } from "./fetch-util.js";
 import { proxyDispatcher } from "./upstream-proxy.js";
@@ -89,21 +90,21 @@ function executeProxyTool(
     }
     if (toolName === "search_context") {
         const query = typeof args.query === "string" ? args.query : "";
-        if (query.length === 0) return "[search_context FAILED: query is required]";
+        if (query.length === 0) return acpMsg[acpLang()].searchFailQuery();
         const limit = typeof args.limit === "number" && args.limit > 0 ? Math.floor(args.limit) : 5;
         const blocks = ctx.core.search(query, ctx.session.state).slice(0, limit);
-        if (blocks.length === 0) return `[No blocks matched "${query}"]`;
+        if (blocks.length === 0) return acpMsg[acpLang()].searchNoMatch(query);
         const lines = blocks.map((b) => {
             const topic = b.topic ?? "(no topic)";
             const preview = b.summary.length > 200 ? b.summary.slice(0, 200) + "..." : b.summary;
             return `${b.blockId} (T${b.tier}) "${topic}"\n  ${preview}`;
         });
-        return `Found ${blocks.length} block(s) for "${query}":\n\n${lines.join("\n\n")}`;
+        return acpMsg[acpLang()].searchResult(blocks.length, query, lines.join("\n\n"));
     }
     if (toolName === "acp_status") {
-        return buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast);
+        return localizeAcp(buildStatusReport(ctx.session.state, ctx.messages, estimateTokensFast));
     }
-    return `[Unknown proxy tool: ${toolName}]`;
+    return acpMsg[acpLang()].unknownTool(toolName);
 }
 
 function responsesJsonOutput(response: Record<string, unknown>): {
@@ -163,7 +164,7 @@ function surfaceReadonlyJson(
             result = executeProxyTool(call.name, args, ctx);
             ctx.log(`[acp-proxy: responses JSON ${call.name} (read-only) → ${result.slice(0, 120).replace(/\n/g, " ")}]`);
         } catch (e) {
-            result = `\u274c [ACP] ${call.name} FAILED: ${String(e)}`;
+            result = acpMsg[acpLang()].toolFailed(call.name, localizeAcp(String(e)));
             ctx.log(`[acp-proxy: responses JSON ${call.name} (read-only) FAILED: ${String(e)}]`);
         }
         markers.push(buildVisibilityMarker(call.name, result));
