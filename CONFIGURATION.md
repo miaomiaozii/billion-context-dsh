@@ -107,6 +107,20 @@ Top-level keys that control how the proxy listens and behaves globally.
 - **Status:** ACTIVE
 - **Description:** Forward every request to the upstream **without** compression, tool injection, or nudging. Equivalent to `ACP_PASSTHROUGH=1`. Handy for A/B comparison against the uncompressed baseline.
 
+### `lang`
+
+- **Type:** `string`
+- **Default:** `en`
+- **Status:** ACTIVE
+- **Description:** UI language for proxy messages (`en` / `zh`; any other value falls back to `en`). Equivalent to `ACP_LANG`. Only available on the DSH fork.
+
+### `autoUpdate`
+
+- **Type:** `boolean`
+- **Default:** `false` (on this fork; upstream defaults to `true`)
+- **Status:** ACTIVE
+- **Description:** Background self-update from npm. **Off by default on this fork** because the npm package is the upstream build without DSH support — enabling it would replace this fork with upstream. Equivalent to `ACP_AUTO_UPDATE`. Update via GitHub Releases instead.
+
 ### `proxy`
 
 - **Type:** `string`
@@ -326,5 +340,6 @@ Environment variables take precedence over the config file. They are useful for 
 | `ACP_HOST` | Override the listen host. |
 | `ACP_UPSTREAM` | Override the default upstream base URL. |
 | `ACP_LOG` | Set to `0` to disable request logging. |
-| `ACP_AUTO_UPDATE` | Set to `0` to disable auto-update checks. |
+| `ACP_AUTO_UPDATE` | Set to `1` to re-enable auto-update checks (**off by default on this fork** — checks the upstream npm package). |
+| `ACP_LANG` | Proxy message language: `en` or `zh` (same as `"lang"`). |
 | `ACP_PROVIDERS` | Path to an external `providers.json` (legacy / shared file). |

@@ -3,6 +3,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { configFile } from "./paths.js";
 import { log as loggerLog } from "./logger.js";
+import { configureAcpLang, normalizeAcpLang, type AcpLang } from "./acp-i18n.js";
 import { validateHttpProxy, type ProxyFallbackOptions } from "./upstream-proxy.js";
 
 export function safeReadJson(path: string): unknown {
@@ -217,6 +218,10 @@ export type ProxyOptions = {
      *  hosts are TLS-terminated locally and fed back into the same request
      *  pipeline; all other hosts are blind-tunnelled. */
     mitm: { enabled: boolean; domains: string[] };
+    /** Display language for user-visible ACP messages (compress/search/
+     *  decompress/acp_status results). "zh" localizes them to Chinese;
+     *  anything else keeps the English originals. */
+    lang: AcpLang;
 };
 
 /** Re-read ONLY the routes from the current config sources, returning a fresh
@@ -255,6 +260,12 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     // The canonical, user-editable config. Loaded first so env vars below can
     // override it (env wins for environment-specific overrides).
     const fileConfig = loadConfigFile();
+
+    // Display language for user-visible ACP messages. Resolved once at
+    // startup and installed into the i18n module (env wins over the file);
+    // renderers read it from there instead of re-reading the config file.
+    const lang = normalizeAcpLang(env.ACP_LANG ?? fileConfig.lang);
+    configureAcpLang(lang);
 
     // --- Source 2: env vars (highest priority) ---
     const port = parseInt(env.ACP_PORT ?? env.PORT ?? `${fileConfig.port ?? 8787}`, 10);
@@ -326,7 +337,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         debug: (env.ACP_DEBUG ?? (fileConfig.debug ? "1" : "0")) === "1",
         dumpSse: env.ACP_DUMP_SSE || fileConfig.dumpSse || undefined,
         passthrough: (env.ACP_PASSTHROUGH ?? (fileConfig.passthrough ? "1" : "0")) === "1",
-        autoUpdate: (env.ACP_AUTO_UPDATE ?? (fileConfig.autoUpdate === false ? "0" : "1")) !== "0",
+        autoUpdate: (env.ACP_AUTO_UPDATE ?? (fileConfig.autoUpdate === true ? "1" : "0")) !== "0",
         logFile: env.ACP_LOG_FILE !== undefined ? (env.ACP_LOG_FILE || undefined) : fileConfig.logFile,
         mitm: {
             enabled: (env.BILI_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0",
@@ -335,6 +346,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
                 ...splitCsv(env.BILI_MITM_DOMAINS),
             ]),
         },
+        lang,
     };
 }
 
@@ -368,6 +380,9 @@ type FileConfig = {
     compress?: CompressSettings & { injectTool?: boolean; injectNudge?: boolean };
     promptCache?: { routing?: string };
     mitm?: { enabled?: boolean; domains?: string[] };
+    /** Display language for user-visible ACP messages: "zh" (Chinese) or
+     *  anything else (English). Env ACP_LANG wins over the file. */
+    lang?: string;
 };
 
 function nonEmpty(value: string | undefined): string | undefined {

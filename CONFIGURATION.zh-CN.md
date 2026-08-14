@@ -107,6 +107,20 @@
 - **状态：** ACTIVE
 - **说明：** 将每个请求**不经过**压缩、工具注入或 nudge，直接转发到上游。等价于 `ACP_PASSTHROUGH=1`。便于与未压缩基线做 A/B 对比。
 
+### `lang`
+
+- **类型：** `string`
+- **默认值：** `en`
+- **状态：** ACTIVE
+- **说明：** 代理消息的界面语言（`en` / `zh`，其他值回退到 `en`）。等价于 `ACP_LANG`。仅 DSH fork 提供。
+
+### `autoUpdate`
+
+- **类型：** `boolean`
+- **默认值：** `false`（本 fork；上游默认为 `true`）
+- **状态：** ACTIVE
+- **说明：** 从 npm 后台自更新。**本 fork 默认关闭**，因为 npm 上的包是上游版本、没有 DSH 支持 —— 打开它会用上游版本覆盖本 fork。等价于 `ACP_AUTO_UPDATE`。请改从 GitHub Releases 更新。
+
 ### `proxy`
 
 - **类型：** `string`
@@ -326,5 +340,6 @@
 | `ACP_HOST` | 覆盖监听主机。 |
 | `ACP_UPSTREAM` | 覆盖默认上游 base URL。 |
 | `ACP_LOG` | 设为 `0` 关闭请求日志。 |
-| `ACP_AUTO_UPDATE` | 设为 `0` 禁用自动更新检查。 |
+| `ACP_AUTO_UPDATE` | 设为 `1` 重新开启自动更新检查（**本 fork 默认关闭** —— 检查的是上游 npm 包）。 |
+| `ACP_LANG` | 代理消息语言：`en` 或 `zh`（等同 `"lang"`）。 |
 | `ACP_PROVIDERS` | 指向外部 `providers.json` 的路径（旧版 / 共享文件）。 |

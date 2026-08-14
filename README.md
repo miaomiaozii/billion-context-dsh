@@ -4,6 +4,13 @@
 
 Universal context-compression proxy for AI coding agents.
 
+> **Fork notice:** this is a fork of
+> [ranxianglei/billion-context](https://github.com/ranxianglei/billion-context)
+> with **DSH (DeepSeek Harness) client support**, a Chinese UI option
+> (`ACP_LANG=zh`), and transport-error handling tuned for DSH's retry
+> behavior. Everything else tracks upstream 0.1.41. Grab the DSH-enabled
+> build from [Releases](https://github.com/miaomiaozii/billion-context/releases).
+
 `billion-context` sits between **any** agent and its model API, rewriting Anthropic/OpenAI streams with [acp-kernel](https://github.com/ranxianglei/acp-kernel) compression. Any agent that can set a base URL works out of the box — **zero per-agent adapter code**.
 
 ## Why
@@ -34,11 +41,33 @@ The proxy injects four context-management tools (`compress`, `decompress`, `sear
 
 ## Install
 
+This fork ships as **GitHub Releases** (prebuilt), not on npm — the npm package
+`billion-context` is the upstream build without DSH support.
+
+**Option 1 — GitHub Release (recommended).** Download
+`billion-context-<version>.tgz` from
+[Releases](https://github.com/miaomiaozii/billion-context/releases), then:
+
 ```bash
-npm install -g billion-context
+npm install -g ./billion-context-<version>.tgz
 ```
 
-This installs the `bili` command (`bili-proxy` is kept as an alias).
+**Option 2 — build from source.**
+
+```bash
+git clone https://github.com/miaomiaozii/billion-context.git
+cd billion-context
+git checkout 0.1.41-dsh.1        # or the latest dsh release tag
+npm install
+npm run build                     # produces dist/
+npm install -g .                  # installs `bili` (`bili-proxy` kept as an alias)
+```
+
+Both install the `bili` command (`bili-proxy` is kept as an alias).
+
+**Do NOT** run `npm install -g billion-context` — that installs the upstream
+package without DSH support. For the same reason, self-update is **off by
+default** on this fork (see [Self-update](#self-update)).
 
 ## Quickstart
 
@@ -369,6 +398,11 @@ notice — **restart `bili` to pick up the new version**.
 Disable permanently via config (`"autoUpdate": false`) or env
 (`ACP_AUTO_UPDATE=0`).
 
+> **This fork:** self-update checks the **upstream npm package**, so it is
+> **off by default** here. Leave it off — enabling it would "upgrade" you to
+> the upstream build and silently drop DSH support. Update via
+> [Releases](https://github.com/miaomiaozii/billion-context/releases) instead.
+
 ## Configuration
 
 The proxy is configured via **environment variables** (the recommended way
@@ -401,7 +435,8 @@ with no file at all).
 | `ACP_REASONING_KEEP` | *(default)* | Responses API only: set `none` to drop all reasoning items. Default routes reasoning through the compression pipeline so it is hidden automatically once its turn is summarized (prevents the unbounded accumulation that broke Codex's prompt-cache prefix). |
 | `ACP_DEBUG` | `0` | Set `1` for verbose logging |
 | `ACP_PASSTHROUGH` | `0` | Set `1` to forward without compression |
-| `ACP_AUTO_UPDATE` | `1` | Set `0` to disable background self-update |
+| `ACP_LANG` | `en` | UI language for proxy messages: `en` or `zh` |
+| `ACP_AUTO_UPDATE` | `0` | Set `1` to re-enable background self-update (checks the **upstream npm package** — not recommended on this fork) |
 | `ACP_LOG_FILE` | *XDG state path* | Log file path (`off` disables the file, keeps stderr) |
 | `ACP_DUMP_SSE` | *(none)* | Directory to dump SSE for debugging |
 | `BILI_PERSIST` | `1` | Set `0` to disable session persistence (in-memory only, lost on restart) |
@@ -444,6 +479,8 @@ The config file is a single JSON object. Example:
 | `log` | `true` | Enable request logging |
 | `debug` | `false` | Verbose logging (same as `ACP_DEBUG=1`) |
 | `passthrough` | `false` | Forward without compression (same as `ACP_PASSTHROUGH=1`) |
+| `lang` | `en` | UI language for proxy messages (`en` / `zh`; same as `ACP_LANG`) |
+| `autoUpdate` | `false` | Background self-update (same as `ACP_AUTO_UPDATE`; **off by default on this fork**) |
 | `providers` | *(none)* | Per-URL context overrides — see below |
 | `compress` | *(see defaults)* | Global compression block: `{ injectTool, injectNudge }` injection toggles **plus** engine tuning (`nudgeGrowthTokens`, `modelContextLimit`, …) — see [Compression tuning](#compression-tuning-the-compress-block) |
 | `proxy` | *(none)* | Upstream HTTP proxy for the proxy's OWN outbound connections to model providers (`http://host:port`). Per-URL `proxy` overrides this. See [Upstream proxy](#upstream-proxy-firewall--gfw). |
@@ -659,11 +696,10 @@ recommended** for many concurrent conversations because of the collision
 risk — until pi grows its own session-id signal. For pi multi-agent use,
 pass an explicit `x-acp-session` header per conversation to avoid collisions.
 
-DSH's own compaction requests carry `x-deepseek-harness-compact: 1`; the
-proxy recognizes them and forwards them **unchanged** (no compress tools
-injected, no compression state) — that is the harness's own summarization
-pipeline, and compressing it would only double-compress and disturb its
-output format.
+DSH's own compaction requests carry `x-deepseek-harness-compact: 1`; the proxy
+recognizes them and forwards them **unchanged** (no compress tools injected, no
+compression state) — that is the harness's own summarization pipeline, and
+compressing it would only double-compress and disturb its output format.
 
 ## Status
 

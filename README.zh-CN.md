@@ -4,6 +4,13 @@
 
 AI 编程助手的通用上下文压缩代理。
 
+> **Fork 说明:** 本仓库是
+> [ranxianglei/billion-context](https://github.com/ranxianglei/billion-context)
+> 的 fork,新增 **DSH(DeepSeek Harness)客户端支持**、中文界面选项
+> (`ACP_LANG=zh`),以及针对 DSH 重试行为的传输错误处理。其余功能与上游
+> 0.1.41 一致。DSH 适配版请从
+> [Releases](https://github.com/miaomiaozii/billion-context/releases) 获取。
+
 `billion-context` 架在**任意**编程助手与其模型 API 之间,用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 压缩重写 Anthropic/OpenAI 流。任何能设置 base URL 的助手开箱即用 —— **无需为每个助手写适配代码**。
 
 ## 为什么
@@ -34,11 +41,32 @@ AI 编程助手的通用上下文压缩代理。
 
 ## 安装
 
+本 fork 通过 **GitHub Releases** 分发(预构建产物),不上 npm —— npm 上的
+`billion-context` 是上游版本,没有 DSH 支持。
+
+**方式一 —— GitHub Release(推荐)。** 从
+[Releases](https://github.com/miaomiaozii/billion-context/releases) 下载
+`billion-context-<version>.tgz`,然后:
+
 ```bash
-npm install -g billion-context
+npm install -g ./billion-context-<version>.tgz
 ```
 
-这会安装 `bili` 命令(`bili-proxy` 保留为别名)。
+**方式二 —— 源码构建。**
+
+```bash
+git clone https://github.com/miaomiaozii/billion-context.git
+cd billion-context
+git checkout 0.1.41-dsh.1        # 或最新的 dsh release tag
+npm install
+npm run build                     # 生成 dist/
+npm install -g .                  # 安装 `bili`(`bili-proxy` 保留为别名)
+```
+
+两种方式都会安装 `bili` 命令(`bili-proxy` 保留为别名)。
+
+**不要**执行 `npm install -g billion-context` —— 那装的是上游包,没有 DSH
+支持。同理,本 fork 的自动更新**默认关闭**(见[自动更新](#自动更新))。
 
 ## 快速上手
 
@@ -249,6 +277,10 @@ bili --no-auto-update        # 本次启动禁用自动更新
 
 永久禁用:配置(`"autoUpdate": false`)或环境变量(`ACP_AUTO_UPDATE=0`)。
 
+> **本 fork:** 自动更新检查的是**上游 npm 包**,所以这里**默认关闭**。请保持
+> 关闭 —— 打开它会把代理「升级」成上游版本,悄悄丢掉 DSH 支持。请改从
+> [Releases](https://github.com/miaomiaozii/billion-context/releases) 更新。
+
 ## 配置
 
 代理通过**环境变量**(大多数场景的推荐方式)**或** JSON 配置文件配置。两者都完全支持,任选其一。优先级(高优先级覆盖低优先级):**命令行参数 > 环境变量 > 配置文件 > 内置默认**。
@@ -275,7 +307,8 @@ bili --no-auto-update        # 本次启动禁用自动更新
 | `ACP_REASONING_KEEP` | *(默认)* | 仅 Responses API：设 `none` 丢弃全部 reasoning。默认走压缩管线，turn 被压缩时自动隐藏（防止 reasoning 无限累积撑爆 Codex 的 prompt-cache 前缀）。 |
 | `ACP_DEBUG` | `0` | 设 `1` 打开详细日志 |
 | `ACP_PASSTHROUGH` | `0` | 设 `1` 不压缩直接转发 |
-| `ACP_AUTO_UPDATE` | `1` | 设 `0` 禁用后台自动更新 |
+| `ACP_LANG` | `en` | 代理消息界面语言:`en` 或 `zh` |
+| `ACP_AUTO_UPDATE` | `0` | 设 `1` 重新打开后台自动更新(检查**上游 npm 包** —— 本 fork 不建议) |
 | `ACP_LOG_FILE` | *XDG state 路径* | 日志文件路径(`off` 关闭文件,只保留 stderr) |
 | `ACP_DUMP_SSE` | *(无)* | 转储 SSE 用于调试的目录 |
 | `BILI_PERSIST` | `1` | 设 `0` 禁用会话持久化(纯内存,重启丢失) |
@@ -318,6 +351,8 @@ bili --no-auto-update        # 本次启动禁用自动更新
 | `log` | `true` | 启用请求日志 |
 | `debug` | `false` | 详细日志(等同 `ACP_DEBUG=1`) |
 | `passthrough` | `false` | 不压缩直接转发(等同 `ACP_PASSTHROUGH=1`) |
+| `lang` | `en` | 代理消息界面语言(`en` / `zh`,等同 `ACP_LANG`) |
+| `autoUpdate` | `false` | 后台自动更新(等同 `ACP_AUTO_UPDATE`;**本 fork 默认关闭**) |
 | `providers` | *(无)* | 按 URL 的 context 覆盖 —— 见下文 |
 | `compress` | *(见默认值)* | 全局压缩块:`{ injectTool, injectNudge }` 注入开关 **外加** 引擎调参(`nudgeGrowthTokens`、`modelContextLimit` …)—— 见[压缩调参](#压缩调参compress-块) |
 | `proxy` | *(无)* | 代理自身访问模型提供商时走的上游 HTTP 代理(`http://host:port`)。按 URL 的 `proxy` 会覆盖它。见[上游代理](#上游代理防火墙gfw)。 |
